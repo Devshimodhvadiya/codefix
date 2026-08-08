@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CodeFix - Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <aside class="sidebar">
+      <div class="brand"><i class="fa-solid fa-bug"></i> CodeFix</div>
+      <ul class="nav-list">
+        <li class="nav-item active"><a href="/dashboard"><i class="fa-solid fa-chart-pie"></i> Dashboard</a></li>
+        <li class="nav-item"><a href="/issues"><i class="fa-solid fa-list-check"></i> Issues</a></li>
+        <li class="nav-item"><a href="/issues?filter=mine"><i class="fa-solid fa-user-check"></i> My Issues</a></li>
+      </ul>
+      <!-- Team Section in Sidebar -->
+<div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+  <label style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Active Workspace</label>
+  <select id="team-select" class="form-control" style="margin-top: 0.35rem; width: 100%; margin-bottom: 0.75rem;" onchange="switchActiveTeam(this.value)">
+    <option value="">Loading Teams...</option>
+  </select>
+
+  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+    <button class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.8rem;" onclick="openCreateTeamModal()">
+      <i class="fa-solid fa-plus"></i> Create Team
+    </button>
+    <button class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.8rem;" onclick="openJoinTeamModal()">
+      <i class="fa-solid fa-users"></i> Join Team
+    </button>
+  </div>
+</div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div><h3 style="font-weight: 600;">Developer Dashboard</h3></div>
+        <div class="topbar-actions">
+          <button class="theme-toggle-btn" onclick="toggleTheme()"><i class="fa-solid fa-moon"></i></button>
+          <span class="user-profile"><i class="fa-solid fa-circle-user"></i> <span id="user-display-name">User</span></span>
+          <button class="btn btn-secondary" onclick="handleLogout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+        </div>
+      </header>
+
+      <main class="content-body">
+        <!-- Stat Cards -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-title">Total Issues</div>
+            <div class="stat-value" id="stat-total">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Open</div>
+            <div class="stat-value" style="color: #2563eb;" id="stat-open">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">In Progress</div>
+            <div class="stat-value" style="color: #d97706;" id="stat-progress">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-title">Resolved</div>
+            <div class="stat-value" style="color: #16a34a;" id="stat-resolved">0</div>
+          </div>
+        </div>
+
+        <!-- Dashboard Content Grid -->
+        <div class="dashboard-grid">
+          <div>
+            <div class="card-panel">
+              <div class="panel-header">
+                <div class="panel-title">Recent Issues</div>
+                <a href="/issues" style="color: var(--accent-primary); font-size: 0.85rem; font-weight: 600; text-decoration: none;">View All</a>
+              </div>
+              <table class="issue-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                    <th>Assignee</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-issues-list">
+                  <tr><td colspan="4" style="text-align:center;">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card-panel">
+              <div class="panel-header">
+                <div class="panel-title">Assigned to Me</div>
+              </div>
+              <table class="issue-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                  </tr>
+                </thead>
+                <tbody id="my-issues-list">
+                  <tr><td colspan="3" style="text-align:center;">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-panel">
+              <div class="panel-header">
+                <div class="panel-title">Issue Status Chart</div>
+              </div>
+              <div style="max-height: 280px; position: relative;">
+                <canvas id="statusChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <!-- Create Team Modal -->
+<div class="modal" id="create-team-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>Create New Team Workspace</h3>
+      <button style="background:none; border:none; cursor:pointer;" onclick="closeTeamModals()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="event.preventDefault(); handleCreateTeam(document.getElementById('new-team-name').value);">
+      <div class="form-group">
+        <label>Team Name</label>
+        <input type="text" id="new-team-name" class="form-control" placeholder="e.g. Frontend Core Team" required>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem;">
+        <button type="button" class="btn btn-secondary" onclick="closeTeamModals()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Team</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Join Team Modal -->
+<div class="modal" id="join-team-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>Join Team Workspace</h3>
+      <button style="background:none; border:none; cursor:pointer;" onclick="closeTeamModals()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="event.preventDefault(); handleJoinTeam(document.getElementById('join-team-key').value);">
+      <div class="form-group">
+        <label>Enter Team Unique Key</label>
+        <input type="text" id="join-team-key" class="form-control" placeholder="e.g. FRONT-8291" required>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem;">
+        <button type="button" class="btn btn-secondary" onclick="closeTeamModals()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Join Workspace</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Team Section in Sidebar -->
+<div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+  <label style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Active Workspace</label>
+  <select id="team-select" class="form-control" style="margin-top: 0.35rem; width: 100%; margin-bottom: 0.75rem;" onchange="switchActiveTeam(this.value)">
+    <option value="">Loading Teams...</option>
+  </select>
+
+  <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+    <button class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.8rem;" onclick="openManageTeamModal()">
+      <i class="fa-solid fa-gear"></i> Manage Team
+    </button>
+    <button class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.8rem;" onclick="openCreateTeamModal()">
+      <i class="fa-solid fa-plus"></i> Create Team
+    </button>
+    <button class="btn btn-secondary" style="width: 100%; justify-content: center; font-size: 0.8rem;" onclick="openJoinTeamModal()">
+      <i class="fa-solid fa-users"></i> Join Team
+    </button>
+  </div>
+</div>
+<!-- Include teams.js script tag -->
+<script src="/js/ui-utils.js"></script>
+  <script src="/js/firebase-config.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/teams.js"></script>
+  <script src="/js/dashboard.js"></script>
+  <!-- Manage Team Modal -->
+<div class="modal" id="manage-team-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="manage-team-title">Manage Workspace</h3>
+      <button style="background:none; border:none; cursor:pointer;" onclick="closeTeamModals()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div style="margin-bottom: 1rem; background: var(--bg-primary); padding: 0.75rem; border-radius: 0.5rem; border: 1px solid var(--border-color);">
+      <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">TEAM UNIQUE KEY</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; font-weight: 700; margin-top: 0.25rem;">
+        <span id="manage-team-key" style="font-size: 1.1rem; color: var(--accent-primary);"></span>
+        <button class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" onclick="copyActiveTeamKey()"><i class="fa-solid fa-copy"></i> Copy Key</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom: 1.5rem;">
+      <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">TEAM MEMBERS (<span id="manage-team-count">0</span>)</h4>
+      <div id="manage-team-members" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 180px; overflow-y: auto;">
+        <!-- Members list populated dynamically -->
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+      <button class="btn btn-danger" id="delete-team-btn" onclick="handleDeleteTeam()" style="display: none;"><i class="fa-solid fa-trash"></i> Delete Workspace</button>
+      <button class="btn btn-danger" id="leave-team-btn" onclick="handleLeaveTeam()"><i class="fa-solid fa-arrow-right-from-bracket"></i> Leave Workspace</button>
+      <button class="btn btn-secondary" onclick="closeTeamModals()">Close</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
